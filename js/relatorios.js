@@ -1,5 +1,5 @@
 /**
- * relatorios.js
+ * relatorio.js
  * Relatório agrupado por procedimento no período selecionado,
  * sem separação por dias e com linha totalizadora ao final.
  * Depende de: helpers, state.
@@ -144,6 +144,22 @@ export function gerarRelatorioPorProcedimento(dataInicio, dataFim) {
   };
 }
 
+function encontrarInputsPeriodo() {
+  const inicioEl = document.getElementById("relatorioDataInicio")
+    || document.getElementById("relDataInicio")
+    || document.getElementById("dataInicioRelatorio")
+    || document.getElementById("relatorioInicio")
+    || document.querySelector('input[type="date"][id*="inicio" i], input[type="date"][id*="Inicio" i]');
+
+  const fimEl = document.getElementById("relatorioDataFim")
+    || document.getElementById("relDataFim")
+    || document.getElementById("dataFimRelatorio")
+    || document.getElementById("relatorioFim")
+    || document.querySelector('input[type="date"][id*="fim" i], input[type="date"][id*="Fim" i]');
+
+  return { inicioEl, fimEl };
+}
+
 function encontrarContainerResultado() {
   const candidatos = [
     "relatorioResultado",
@@ -159,36 +175,63 @@ function encontrarContainerResultado() {
     const el = document.getElementById(id);
     if (el) return el;
   }
+
+  const modal = document.getElementById("overlayRelatorio")
+    || document.getElementById("modalRelatorio")
+    || document.getElementById("overlayRelatorios")
+    || document.getElementById("modalRelatorios")
+    || document.querySelector('[id*="relator" i].overlay, [id*="relator" i].modal, [class*="relator" i].overlay, [class*="relator" i].modal');
+
+  if (modal) {
+    let box = modal.querySelector("#relatorioResultadoAuto");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "relatorioResultadoAuto";
+      box.className = "relatorio-resultado-auto";
+      box.style.marginTop = "12px";
+      box.style.maxHeight = "260px";
+      box.style.overflowY = "auto";
+      const footer = modal.querySelector(".modal-footer, .overlay-footer, .acoes, .botoes")
+        || modal.querySelector("button")?.parentElement;
+      if (footer && footer.parentElement) {
+        footer.parentElement.insertBefore(box, footer);
+      } else {
+        modal.appendChild(box);
+      }
+    }
+    return box;
+  }
+
   return null;
 }
 
 function montarTabelaHtml(relatorio) {
   if (!relatorio.itens.length) {
-    return '<div class="relatorio-vazio">Nenhum procedimento encontrado no período selecionado.</div>';
+    return '<div class="relatorio-vazio" style="padding:10px;opacity:.85;">Nenhum procedimento encontrado no período selecionado.</div>';
   }
 
   const linhasHtml = relatorio.itens.map(item =>
     "<tr>" +
-      '<td class="rel-proc">' + escapeHtml(item.procedimento) + "</td>" +
-      '<td class="rel-qtd">' + escapeHtml(String(item.qtd)) + "</td>" +
-      '<td class="rel-valor">' + escapeHtml(formatarMoedaBR(item.valor)) + "</td>" +
+      '<td class="rel-proc" style="text-align:left;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.08);">' + escapeHtml(item.procedimento) + "</td>" +
+      '<td class="rel-qtd" style="text-align:right;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.08);">' + escapeHtml(String(item.qtd)) + "</td>" +
+      '<td class="rel-valor" style="text-align:right;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.08);">' + escapeHtml(formatarMoedaBR(item.valor)) + "</td>" +
     "</tr>"
   ).join("");
 
   const totalHtml =
     '<tr class="relatorio-total">' +
-      '<td class="rel-proc"><strong>Total</strong></td>' +
-      '<td class="rel-qtd"><strong>' + escapeHtml(String(relatorio.totalProcedimentos)) + "</strong></td>" +
-      '<td class="rel-valor"><strong>' + escapeHtml(formatarMoedaBR(relatorio.totalValores)) + "</strong></td>" +
+      '<td class="rel-proc" style="text-align:left;padding:8px;border-top:2px solid rgba(255,255,255,.22);"><strong>Total</strong></td>' +
+      '<td class="rel-qtd" style="text-align:right;padding:8px;border-top:2px solid rgba(255,255,255,.22);"><strong>' + escapeHtml(String(relatorio.totalProcedimentos)) + "</strong></td>" +
+      '<td class="rel-valor" style="text-align:right;padding:8px;border-top:2px solid rgba(255,255,255,.22);"><strong>' + escapeHtml(formatarMoedaBR(relatorio.totalValores)) + "</strong></td>" +
     "</tr>";
 
   return (
-    '<table class="relatorio-tabela" style="width:100%;border-collapse:collapse;margin-top:10px;">' +
+    '<table class="relatorio-tabela" style="width:100%;border-collapse:collapse;margin-top:8px;">' +
       "<thead>" +
         "<tr>" +
-          '<th style="text-align:left;padding:6px 8px;">procedimento</th>' +
-          '<th style="text-align:right;padding:6px 8px;">qtd</th>' +
-          '<th style="text-align:right;padding:6px 8px;">valor</th>' +
+          '<th style="text-align:left;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.16);">procedimento</th>' +
+          '<th style="text-align:right;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.16);">qtd</th>' +
+          '<th style="text-align:right;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.16);">valor</th>' +
         "</tr>" +
       "</thead>" +
       "<tbody>" +
@@ -215,6 +258,12 @@ export function gerarRelatorioPorPeriodo(inicioOrOpts, fimArg) {
     fim = inicioOrOpts.dataFim ?? inicioOrOpts.fim ?? fimArg;
   }
 
+  if (!inicio || !fim) {
+    const inputs = encontrarInputsPeriodo();
+    if (!inicio && inputs.inicioEl) inicio = inputs.inicioEl.value;
+    if (!fim && inputs.fimEl) fim = inputs.fimEl.value;
+  }
+
   const relatorio = gerarRelatorioPorProcedimento(inicio, fim);
   renderizarNoContainerSeExistir(relatorio);
   return relatorio;
@@ -233,13 +282,36 @@ function formatarDataInputISO(d) {
   return ano + "-" + mes + "-" + dia;
 }
 
+function encontrarBotaoGerarRelatorio() {
+  const porId = document.getElementById("btnGerarRelatorio")
+    || document.getElementById("relatorioBtnGerar")
+    || document.getElementById("gerarRelatorioBtn")
+    || document.getElementById("confirmarRelatorio");
+  if (porId) return porId;
+
+  const botoes = Array.from(document.querySelectorAll("button"));
+  return botoes.find(btn => {
+    const txt = (btn.textContent || "").trim().toLowerCase();
+    return txt.includes("gerar relatório") || txt.includes("gerar relatorio");
+  }) || null;
+}
+
+function vincularCliqueBotaoGerar() {
+  const btn = encontrarBotaoGerarRelatorio();
+  if (!btn || btn.dataset.relatorioBound === "1") return;
+  btn.dataset.relatorioBound = "1";
+
+  btn.addEventListener("click", () => {
+    const { inicioEl, fimEl } = encontrarInputsPeriodo();
+    const inicioVal = inicioEl ? inicioEl.value : null;
+    const fimVal = fimEl ? fimEl.value : null;
+    const relatorio = gerarRelatorioPorPeriodo(inicioVal, fimVal);
+    renderizarNoContainerSeExistir(relatorio);
+  });
+}
+
 export function prepararModalRelatorios() {
-  const inputInicio = document.getElementById("relatorioDataInicio")
-    || document.getElementById("relDataInicio")
-    || document.getElementById("dataInicioRelatorio");
-  const inputFim = document.getElementById("relatorioDataFim")
-    || document.getElementById("relDataFim")
-    || document.getElementById("dataFimRelatorio");
+  const { inicioEl: inputInicio, fimEl: inputFim } = encontrarInputsPeriodo();
 
   const hoje = new Date();
   const primeiroDiaMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
@@ -252,8 +324,13 @@ export function prepararModalRelatorios() {
     inputFim.value = formatarDataInputISO(ultimoDiaMes);
   }
 
-  const inicioVal = inputInicio ? inputInicio.value : formatarDataInputISO(primeiroDiaMes);
-  const fimVal = inputFim ? inputFim.value : formatarDataInputISO(ultimoDiaMes);
+  vincularCliqueBotaoGerar();
+}
 
-  renderizarRelatorioProcedimentos(inicioVal, fimVal);
+if (typeof document !== "undefined") {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", vincularCliqueBotaoGerar, { once: true });
+  } else {
+    vincularCliqueBotaoGerar();
+  }
 }
