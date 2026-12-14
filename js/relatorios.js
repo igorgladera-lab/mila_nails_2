@@ -198,3 +198,35 @@ export function renderizarRelatorioProcedimentos(dataInicio, dataFim, containerI
       "</tbody>" +
     "</table>";
 }
+
+function formatarDataInputISO(d) {
+  const ano = d.getFullYear();
+  const mes = String(d.getMonth() + 1).padStart(2, "0");
+  const dia = String(d.getDate()).padStart(2, "0");
+  return ano + "-" + mes + "-" + dia;
+}
+
+export function prepararModalRelatorios() {
+  const inputInicio = document.getElementById("relatorioDataInicio")
+    || document.getElementById("relDataInicio")
+    || document.getElementById("dataInicioRelatorio");
+  const inputFim = document.getElementById("relatorioDataFim")
+    || document.getElementById("relDataFim")
+    || document.getElementById("dataFimRelatorio");
+
+  const hoje = new Date();
+  const primeiroDiaMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+  const ultimoDiaMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
+
+  if (inputInicio && !inputInicio.value) {
+    inputInicio.value = formatarDataInputISO(primeiroDiaMes);
+  }
+  if (inputFim && !inputFim.value) {
+    inputFim.value = formatarDataInputISO(ultimoDiaMes);
+  }
+
+  const inicioVal = inputInicio ? inputInicio.value : formatarDataInputISO(primeiroDiaMes);
+  const fimVal = inputFim ? inputFim.value : formatarDataInputISO(ultimoDiaMes);
+
+  renderizarRelatorioProcedimentos(inicioVal, fimVal);
+}
