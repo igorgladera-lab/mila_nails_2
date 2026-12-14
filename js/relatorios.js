@@ -144,28 +144,27 @@ export function gerarRelatorioPorProcedimento(dataInicio, dataFim) {
   };
 }
 
-export function gerarRelatorioPorPeriodo(inicioOrOpts, fimArg) {
-  let inicio = inicioOrOpts;
-  let fim = fimArg;
-
-  if (inicioOrOpts && typeof inicioOrOpts === "object" && !(inicioOrOpts instanceof Date)) {
-    inicio = inicioOrOpts.dataInicio ?? inicioOrOpts.inicio ?? null;
-    fim = inicioOrOpts.dataFim ?? inicioOrOpts.fim ?? fimArg;
+function encontrarContainerResultado() {
+  const candidatos = [
+    "relatorioResultado",
+    "relatorioConteudo",
+    "relatorioSaida",
+    "relatorioPreview",
+    "relatorioBody",
+    "relatorioLista",
+    "resultadoRelatorio",
+    "conteudoRelatorio"
+  ];
+  for (const id of candidatos) {
+    const el = document.getElementById(id);
+    if (el) return el;
   }
-
-  return gerarRelatorioPorProcedimento(inicio, fim);
+  return null;
 }
 
-export function renderizarRelatorioProcedimentos(dataInicio, dataFim, containerId) {
-  const alvo = document.getElementById(containerId || "relatorioResultado")
-    || document.getElementById("relatorioConteudo");
-  if (!alvo) return;
-
-  const relatorio = gerarRelatorioPorProcedimento(dataInicio, dataFim);
-
+function montarTabelaHtml(relatorio) {
   if (!relatorio.itens.length) {
-    alvo.innerHTML = '<div class="relatorio-vazio">Nenhum procedimento encontrado no período selecionado.</div>';
-    return;
+    return '<div class="relatorio-vazio">Nenhum procedimento encontrado no período selecionado.</div>';
   }
 
   const linhasHtml = relatorio.itens.map(item =>
@@ -183,20 +182,48 @@ export function renderizarRelatorioProcedimentos(dataInicio, dataFim, containerI
       '<td class="rel-valor"><strong>' + escapeHtml(formatarMoedaBR(relatorio.totalValores)) + "</strong></td>" +
     "</tr>";
 
-  alvo.innerHTML =
-    '<table class="relatorio-tabela">' +
+  return (
+    '<table class="relatorio-tabela" style="width:100%;border-collapse:collapse;margin-top:10px;">' +
       "<thead>" +
         "<tr>" +
-          "<th>procedimento</th>" +
-          "<th>qtd</th>" +
-          "<th>valor</th>" +
+          '<th style="text-align:left;padding:6px 8px;">procedimento</th>' +
+          '<th style="text-align:right;padding:6px 8px;">qtd</th>' +
+          '<th style="text-align:right;padding:6px 8px;">valor</th>' +
         "</tr>" +
       "</thead>" +
       "<tbody>" +
         linhasHtml +
         totalHtml +
       "</tbody>" +
-    "</table>";
+    "</table>"
+  );
+}
+
+function renderizarNoContainerSeExistir(relatorio, containerId) {
+  const alvo = containerId ? document.getElementById(containerId) : encontrarContainerResultado();
+  if (!alvo) return false;
+  alvo.innerHTML = montarTabelaHtml(relatorio);
+  return true;
+}
+
+export function gerarRelatorioPorPeriodo(inicioOrOpts, fimArg) {
+  let inicio = inicioOrOpts;
+  let fim = fimArg;
+
+  if (inicioOrOpts && typeof inicioOrOpts === "object" && !(inicioOrOpts instanceof Date)) {
+    inicio = inicioOrOpts.dataInicio ?? inicioOrOpts.inicio ?? null;
+    fim = inicioOrOpts.dataFim ?? inicioOrOpts.fim ?? fimArg;
+  }
+
+  const relatorio = gerarRelatorioPorProcedimento(inicio, fim);
+  renderizarNoContainerSeExistir(relatorio);
+  return relatorio;
+}
+
+export function renderizarRelatorioProcedimentos(dataInicio, dataFim, containerId) {
+  const relatorio = gerarRelatorioPorProcedimento(dataInicio, dataFim);
+  renderizarNoContainerSeExistir(relatorio, containerId);
+  return relatorio;
 }
 
 function formatarDataInputISO(d) {
