@@ -2,7 +2,6 @@
  * app.js — v1.16.2
  */
 
-import { LS_BACKUP_PENDENTE, PASSO, MONTHS } from "./constants.js";
 import { LS_BACKUP_PENDENTE, PASSO } from "./constants.js";
 import {
   uid, pad, dateKey, todayKey, formatDateBR,
@@ -26,15 +25,10 @@ import {
 
 import {
   setFolga,
-  renderMonthLabel, renderGrid, openDayModal, renderDayTotal,
+  renderMonthLabel, renderGrid, openDayModal,
   feriadoNaData,
   setAbrirLembretesFn, setOpenAgFormFn, setOpenFeriasFormFn
 } from "./agenda.js";
-
-import {
-  prepararModalRelatorios,
-  gerarRelatorioPorPeriodo
-} from "./relatorios.js";
 
 import {
   buscarClientesPorNome, oferecerCadastroAutomatico,
@@ -510,7 +504,6 @@ document.getElementById("btnSaveAg").addEventListener("click", () => {
   marcarMudanca();
   closeOverlay("overlayAg");
   renderGrid();
-  renderDayTotal(k);
 
   if(!state.editingAgId){
     setTimeout(() => {
@@ -530,7 +523,6 @@ document.getElementById("btnDeleteAg").addEventListener("click", () => {
   marcarMudanca();
   closeOverlay("overlayAg");
   renderGrid();
-  renderDayTotal(k);
 });
 
 /* =========================================================
@@ -590,6 +582,9 @@ document.getElementById("cloudSwitchAuto").addEventListener("click", alternarAut
 document.getElementById("cloudSwitchAuto").addEventListener("keydown", e => {
   if(e.key === "Enter" || e.key === " "){ e.preventDefault(); alternarAuto(); }
 });
+
+// ... (Resto do código de importar/exportar backup, config, tema, swipe, boot) ...
+// O código abaixo é o restante padrão que já tínhamos:
 
 document.getElementById("btnExportar").addEventListener("click", () => {
   const dados = montarBackupObj();
@@ -668,7 +663,6 @@ document.getElementById("inputImport").addEventListener("change", e => {
       });
       closeOverlay("overlayBackup");
       renderGrid();
-      renderDayTotal();
       alert("Backup restaurado com sucesso!");
     }catch(err){
       alert("Erro ao ler o arquivo: " + err.message);
@@ -687,13 +681,6 @@ document.getElementById("cfgBtnDomicilio").addEventListener("click", () => {
   document.getElementById("cfgDuracaoDomicilio").value = state.configDomicilio.duracao;
   openOverlay("overlayDomicilio");
 });
-document.getElementById("cfgBtnRelatorios").addEventListener("click", () => {
-  closeOverlay("overlayConfig");
-  prepararModalRelatorios();
-  openOverlay("overlayRelatorios");
-});
-document.getElementById("btnGerarRelatorio").addEventListener("click", gerarRelatorioPorPeriodo);
-
 document.getElementById("cfgTaxaDomicilio").addEventListener("input", e => {
   let v = parseFloat(e.target.value);
   if(!isFinite(v) || v < 0) v = 0;
