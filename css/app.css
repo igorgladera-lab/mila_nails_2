@@ -304,13 +304,43 @@ header.app-header{
   bottom:0;
   overflow-y:auto;
   -webkit-overflow-scrolling:touch;
-  padding:0 4px 0;
+  padding:0 4px calc(84px + env(safe-area-inset-bottom));
   touch-action:pan-y;
   overscroll-behavior:contain;
   transition:top .15s ease;
 }
 body.filtro-ativo .calendar-wrap{
   top:calc(var(--header-h) + var(--controls-h) + 37px + env(safe-area-inset-top));
+}
+
+.month-summary-bar{
+  margin-top:8px;
+  padding:4px 2px 12px;
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  padding-right:68px;
+}
+.month-summary-badge{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:8px 12px;
+  font-size:13px;
+  font-weight:600;
+  color:var(--text);
+  box-shadow:0 1px 3px rgba(0,0,0,.05);
+}
+.month-summary-badge strong{
+  color:var(--primary);
+  font-size:15px;
+  font-weight:700;
+}
+html[data-theme="dark"] .month-summary-badge strong{
+  color:#ffb3c8;
 }
 
 .banner-boas-vindas{
@@ -628,13 +658,36 @@ body.overlay-open .float-stack{
   display:flex;
   align-items:center;
   justify-content:space-between;
+  gap:10px;
   flex:0 0 auto;
+}
+.sheet-title-wrap{
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+  min-width:0;
+  flex:1;
 }
 .sheet-title{
   font-size:16px;
   font-weight:700;
   color:var(--text);
   text-transform:capitalize;
+}
+.day-counter-badge{
+  display:inline-flex;
+  align-items:center;
+  align-self:flex-start;
+  font-size:12px;
+  font-weight:700;
+  color:var(--primary);
+  background:var(--banner-bg);
+  border:1px solid var(--banner-borda);
+  border-radius:12px;
+  padding:2px 9px;
+}
+html[data-theme="dark"] .day-counter-badge{
+  color:#ffb3c8;
 }
 .sheet-close{
   background:transparent;
@@ -707,6 +760,115 @@ body.overlay-open .float-stack{
   color:var(--muted);
   flex:0 0 auto;
   opacity:.6;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   ═══ RELATÓRIOS POR PERÍODO ══════════════════════════════
+   ═══════════════════════════════════════════════════════════ */
+.rel-datas-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+.rel-datas-grid .form-group{
+  margin-bottom:0;
+}
+.rel-campos-list{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.rel-check-item{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:10px 12px;
+  font-size:14px;
+  font-weight:600;
+  color:var(--text);
+  cursor:pointer;
+  user-select:none;
+}
+.rel-check-item input[type="checkbox"]{
+  width:18px;
+  height:18px;
+  accent-color:var(--primary);
+  cursor:pointer;
+  flex:0 0 auto;
+}
+.rel-resultado-wrap{
+  margin-top:12px;
+}
+.rel-resumo-topo{
+  font-size:12px;
+  font-weight:700;
+  color:var(--muted);
+  margin-bottom:8px;
+}
+.rel-lista{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.rel-card{
+  background:var(--item-bg);
+  border:1px solid var(--border);
+  border-left:4px solid var(--primary);
+  border-radius:8px;
+  padding:10px 12px;
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+}
+.rel-card-data{
+  font-size:11px;
+  font-weight:700;
+  color:var(--muted);
+}
+.rel-card-linha{
+  font-size:13px;
+  color:var(--text);
+  display:flex;
+  justify-content:space-between;
+  gap:8px;
+  line-height:1.35;
+}
+.rel-card-label{
+  color:var(--muted);
+  font-weight:600;
+}
+.rel-card-valor{
+  font-weight:700;
+  color:var(--dom-text);
+}
+.rel-total-box{
+  margin-top:12px;
+  background:var(--config-bg);
+  border:1px solid var(--config-border);
+  border-radius:10px;
+  padding:12px 14px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+.rel-total-linha{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  font-size:14px;
+  font-weight:700;
+  color:var(--text);
+}
+.rel-total-destaque{
+  color:var(--primary);
+  font-size:16px;
+}
+html[data-theme="dark"] .rel-total-destaque{
+  color:#ffb3c8;
 }
 
 .folga-opcao{
