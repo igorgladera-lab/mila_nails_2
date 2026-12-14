@@ -160,8 +160,8 @@ function encontrarInputsPeriodo() {
   return { inicioEl, fimEl };
 }
 
-function encontrarContainerResultado() {
-  const candidatos = [
+function encontrarContainersResultado() {
+  const ids = [
     "relatorioResultado",
     "relatorioConteudo",
     "relatorioSaida",
@@ -169,12 +169,26 @@ function encontrarContainerResultado() {
     "relatorioBody",
     "relatorioLista",
     "resultadoRelatorio",
-    "conteudoRelatorio"
+    "conteudoRelatorio",
+    "relatorioResultadoAuto"
   ];
-  for (const id of candidatos) {
+  const encontrados = [];
+  ids.forEach(id => {
     const el = document.getElementById(id);
-    if (el) return el;
-  }
+    if (el && !encontrados.includes(el)) encontrados.push(el);
+  });
+  return encontrados;
+}
+
+function limparRelatorioAnterior() {
+  encontrarContainersResultado().forEach(el => {
+    el.innerHTML = "";
+  });
+}
+
+function encontrarContainerResultado() {
+  const existentes = encontrarContainersResultado();
+  if (existentes.length > 0) return existentes[0];
 
   const modal = document.getElementById("overlayRelatorio")
     || document.getElementById("modalRelatorio")
@@ -311,6 +325,8 @@ function vincularCliqueBotaoGerar() {
 }
 
 export function prepararModalRelatorios() {
+  limparRelatorioAnterior();
+
   const { inicioEl: inputInicio, fimEl: inputFim } = encontrarInputsPeriodo();
 
   const hoje = new Date();
