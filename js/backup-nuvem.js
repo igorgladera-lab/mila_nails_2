@@ -382,7 +382,6 @@ export function alternarAuto(){
 /* =========================================================
    LISTA DE BACKUPS (v1.13)
    ========================================================= */
-// Callbacks injetados por app.js ao abrir a lista (evita dependência circular)
 let _openOverlayFn = null;
 let _closeOverlayFn = null;
 let _renderGridFn = null;
@@ -578,19 +577,3 @@ export async function excluirBackupPorPath(path){
     alert("❌ Erro de rede: " + err.message);
   }
 }
-
-/* =========================================================
-   ACESSO AOS DADOS PARA RELATÓRIOS POR PERÍODO
-   ========================================================= */
-export function obterDadosParaRelatorio(){
-  return {
-    tipos: state.tipos,
-    agenda: state.agenda,
-    ferias: state.ferias,
-    folgas: state.folgas,
-    feriadosCustom: state.feriadosCustom,
-    configDomicilio: state.configDomicilio,
-    clientes: state.clientes
-  };
-}
-```[cite: 21]
