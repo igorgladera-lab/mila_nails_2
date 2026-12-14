@@ -5,7 +5,8 @@
  */
 
 import {
-  LS_DEVICE_ID, LS_LAST_CLOUD_BACKUP, LS_BACKUP_AUTO,
+  LS_DEVICE_ID,
+  LS_BACKUP_AUTO,
   LS_BACKUP_PENDENTE,
   CONFIG_DOM_PADRAO
 } from "./constants.js";
@@ -16,6 +17,7 @@ import {
 } from "./storage.js";
 import { state } from "./state.js";
 
+const LS_LAST_CLOUD_BACKUP = "mila_nails_last_cloud_backup";
 const LS_ULTIMA_MUDANCA = "mila_nails_backup_ultima_mudanca";
 
 /* =========================================================
@@ -395,135 +397,4 @@ export async function abrirListaBackups(openOverlay, closeOverlay, renderGrid){
       const deviceLabel   = descreverDevice(item.deviceId);
       const tamanhoLabel  = item.sizeBytes > 0 ? formatBytes(item.sizeBytes) : "";
 
-      card.innerHTML =
-        '<div class="backup-list-info">' +
-          '<div class="backup-list-data">☁️ ' + dataFormatada + '</div>' +
-          '<div class="backup-list-device">📱 ' + deviceLabel + '</div>' +
-          (tamanhoLabel ? '<div class="backup-list-tamanho">Tamanho: ' + tamanhoLabel + '</div>' : '') +
-        '</div>' +
-        '<div class="backup-list-acoes">' +
-          '<button type="button" class="backup-list-btn restaurar">📥 Restaurar este</button>' +
-          '<button type="button" class="backup-list-btn excluir">🗑️ Excluir</button>' +
-        '</div>';
-
-      const btnRestaurar = card.querySelector(".backup-list-btn.restaurar");
-      const btnExcluir   = card.querySelector(".backup-list-btn.excluir");
-
-      btnRestaurar.addEventListener("click", async () => {
-        if(!confirm("Restaurar este backup?\n\n" +
-          "Data: " + dataFormatada + "\n" +
-          "Origem: " + deviceLabel + "\n\n" +
-          "Isso substituirá TODOS os dados atuais deste aparelho.\nEsta ação NÃO pode ser desfeita.")) return;
-
-        btnRestaurar.disabled = true; btnExcluir.disabled = true;
-        btnRestaurar.textContent = "⏳ Restaurando...";
-
-        try{
-          const respItem = await fetch(url + "/api/backups/" + encodeURIComponent(item.id), {
-            method: "GET", headers: { "X-API-Key": key }
-          });
-          const dataItem = await respItem.json().catch(() => ({}));
-          if(!respItem.ok || !dataItem.ok || !dataItem.backup) throw new Error(dataItem.error || ("HTTP " + respItem.status));
-
-          const dados = dataItem.backup;
-          if(!dados || typeof dados !== "object" || !Array.isArray(dados.tipos) ||
-             typeof dados.agenda !== "object" || !Array.isArray(dados.ferias)){
-            throw new Error("Backup corrompido ou em formato inválido.");
-          }
-
-          state.tipos = dados.tipos;
-          state.agenda = dados.agenda;
-          state.ferias = dados.ferias;
-          state.folgas = {};
-          if(Array.isArray(dados.folgas)) dados.folgas.forEach(k => { state.folgas[k] = "dia-todo"; });
-          else if(dados.folgas && typeof dados.folgas === "object") state.folgas = dados.folgas;
-          state.feriadosCustom = Array.isArray(dados.feriados_custom) ? dados.feriados_custom : [];
-          state.clientes = Array.isArray(dados.clientes) ? dados.clientes.filter(c =>
-            c && typeof c === "object" && typeof c.nome === "string" && c.nome.trim() !== ""
-          ).map(c => ({
-            id: c.id || uid(), nome: c.nome.trim(),
-            telefone: typeof c.telefone === "string" ? c.telefone : "",
-            endereco: typeof c.endereco === "string" ? c.endereco : "",
-            criadoEm: typeof c.criadoEm === "string" ? c.criadoEm : new Date().toISOString()
-          })) : [];
-
-          if(dados.config_domicilio && typeof dados.config_domicilio === "object"){
-            state.configDomicilio = {
-              taxa: (typeof dados.config_domicilio.taxa === "number" && dados.config_domicilio.taxa >= 0)
-                ? dados.config_domicilio.taxa : CONFIG_DOM_PADRAO.taxa,
-              duracao: (typeof dados.config_domicilio.duracao === "number" && dados.config_domicilio.duracao > 0)
-                ? dados.config_domicilio.duracao : CONFIG_DOM_PADRAO.duracao
-            };
-          } else state.configDomicilio = { ...CONFIG_DOM_PADRAO };
-
-          if(dados.lembretes_config && typeof dados.lembretes_config === "object"){
-            if(dados.lembretes_config.modo === "manual" || dados.lembretes_config.modo === "auto" || dados.lembretes_config.modo === "ambos")
-              state.whatsapp.modo = dados.lembretes_config.modo;
-            if(typeof dados.lembretes_config.maxReenvios === "number") state.whatsapp.maxReenvios = dados.lembretes_config.maxReenvios;
-            if(typeof dados.lembretes_config.intervaloReenvio === "number") state.whatsapp.intervaloReenvio = dados.lembretes_config.intervaloReenvio;
-          }
-
-          saveTipos(state); saveAgenda(state); saveFerias(state); saveFolgas(state);
-          saveFeriadosCustom(state); saveConfigDomicilio(state); saveClientes(state); saveWhatsapp(state);
-
-          const tsRestaurado = item.timestamp || item.uploadedAt || new Date().toISOString();
-          salvarUltimoBackupNuvem(tsRestaurado, item.sizeBytes || 0);
-          limparPendente();
-
-          closeOverlay("overlayBackupList");
-          closeOverlay("overlayBackup");
-          if(typeof renderGrid === "function") renderGrid();
-          else if(typeof window.__milaRenderGrid === "function") window.__milaRenderGrid();
-
-          const dayBadge = document.getElementById("dayTotalBadge");
-          const curDay = window.__milaCurrentDayKey || state.currentDayKey;
-          if(dayBadge && curDay){
-            const ags = Array.isArray(state.agenda[curDay]) ? state.agenda[curDay] : [];
-            const totDia = ags.reduce((acc, a) => acc + ((a && a.duplo && !a.domicilio) ? 2 : 1), 0);
-            dayBadge.textContent = totDia + (totDia === 1 ? " atendimento" : " atendimentos");
-          }
-
-          atualizarUIBackupNuvem();
-          atualizarIndicadorAuto();
-          mostrarStatusNuvem("ok", "✅ Backup restaurado com sucesso!");
-          alert("Backup restaurado com sucesso!");
-        }catch(err){
-          alert("Erro ao restaurar backup: " + err.message);
-          btnRestaurar.disabled = false; btnExcluir.disabled = false;
-          btnRestaurar.textContent = "📥 Restaurar este";
-        }
-      });
-
-      btnExcluir.addEventListener("click", async () => {
-        if(!confirm("Excluir este backup da nuvem?\n\n" +
-          "Data: " + dataFormatada + "\n" +
-          "Origem: " + deviceLabel + "\n\n" +
-          "Esta ação NÃO pode ser desfeita.")) return;
-
-        btnRestaurar.disabled = true; btnExcluir.disabled = true;
-        btnExcluir.textContent = "⏳ Excluindo...";
-
-        try{
-          const respDel = await fetch(url + "/api/backups/" + encodeURIComponent(item.id), {
-            method: "DELETE", headers: { "X-API-Key": key }
-          });
-          const dataDel = await respDel.json().catch(() => ({}));
-          if(!respDel.ok || !dataDel.ok) throw new Error(dataDel.error || ("HTTP " + respDel.status));
-
-          card.remove();
-          if(bodyEl.querySelectorAll(".backup-list-item").length === 0){
-            bodyEl.innerHTML = '<div class="backup-list-empty">☁️ Nenhum backup encontrado na nuvem.<br><br>Toque em <b>"Enviar agora"</b> para criar o primeiro.</div>';
-          }
-        }catch(err){
-          alert("Erro ao excluir backup: " + err.message);
-          btnRestaurar.disabled = false; btnExcluir.disabled = false;
-          btnExcluir.textContent = "🗑️ Excluir";
-        }
-      });
-
-      bodyEl.appendChild(card);
-    });
-  }catch(err){
-    bodyEl.innerHTML = '<div class="backup-list-empty">❌ Erro ao carregar backups:<br>' + err.message + '</div>';
-  }
-}
+      card.
