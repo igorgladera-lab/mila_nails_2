@@ -6,7 +6,7 @@
 
 import {
   LS_DEVICE_ID, LS_LAST_CLOUD_BACKUP, LS_BACKUP_AUTO,
-  LS_BACKUP_PENDENTE, LS_BACKUP_ULTIMA_MUDANCA,
+  LS_BACKUP_PENDENTE,
   CONFIG_DOM_PADRAO
 } from "./constants.js";
 import { uid, formatDateTimeBR, formatBytes } from "./helpers.js";
@@ -15,6 +15,8 @@ import {
   saveFeriadosCustom, saveConfigDomicilio, saveClientes, saveWhatsapp
 } from "./storage.js";
 import { state } from "./state.js";
+
+const LS_ULTIMA_MUDANCA = "mila_nails_backup_ultima_mudanca";
 
 /* =========================================================
    v1.13: DEVICE ID ÚNICO POR APARELHO
@@ -201,7 +203,7 @@ function setPendente(val){
 
 function getUltimaMudancaTs(){
   try{
-    const v = localStorage.getItem(LS_BACKUP_ULTIMA_MUDANCA);
+    const v = localStorage.getItem(LS_ULTIMA_MUDANCA);
     const n = v ? Number(v) : 0;
     return isFinite(n) ? n : 0;
   }catch(e){ return 0; }
@@ -209,8 +211,8 @@ function getUltimaMudancaTs(){
 
 function setUltimaMudancaTs(ts){
   try{
-    if(ts) localStorage.setItem(LS_BACKUP_ULTIMA_MUDANCA, String(ts));
-    else localStorage.removeItem(LS_BACKUP_ULTIMA_MUDANCA);
+    if(ts) localStorage.setItem(LS_ULTIMA_MUDANCA, String(ts));
+    else localStorage.removeItem(LS_ULTIMA_MUDANCA);
   }catch(e){}
 }
 
