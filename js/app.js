@@ -2,6 +2,7 @@
  * app.js — v1.16.2
  */
 
+import { LS_BACKUP_PENDENTE, PASSO, MONTHS } from "./constants.js";
 import { LS_BACKUP_PENDENTE, PASSO } from "./constants.js";
 import {
   uid, pad, dateKey, todayKey, formatDateBR,
