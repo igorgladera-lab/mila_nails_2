@@ -86,6 +86,52 @@ function resolverQuantidadeItem(item) {
   return 1;
 }
 
+const EVENTOS_PESSOAIS_SEM_VALOR = new Set([
+  "medico",
+  "médico",
+  "lazer",
+  "volei",
+  "vôlei",
+  "tomar ferro",
+  "ferro",
+  "bloqueio",
+  "pessoal"
+]);
+
+function resolverDuracaoItem(item) {
+  if (!item || typeof item !== "object") return 0;
+  const d1 = typeof item.duracao === "number" && isFinite(item.duracao) ? item.duracao : Number(String(item.duracao || "").replace(",", "."));
+  const d2 = typeof item.duracao2 === "number" && isFinite(item.duracao2) ? item.duracao2 : Number(String(item.duracao2 || "").replace(",", "."));
+  const n1 = isFinite(d1) && d1 > 0 ? d1 : 0;
+  const n2 = isFinite(d2) && d2 > 0 ? d2 : 0;
+  if (n1 > 0 || n2 > 0) return n1 + n2;
+  const idRef = item.tipoId || item.servicoId || item.procedimentoId;
+  if (idRef && Array.isArray(state.tipos)) {
+    const achado = state.tipos.find(t => t && (t.id === idRef || t.codigo === idRef));
+    if (achado) {
+      const dt = Number(achado.duracao);
+      if (isFinite(dt) && dt > 0) return dt;
+    }
+  }
+  return 0;
+}
+
+function deveIgnorarItemRelatorio(item, nomeProc, valor) {
+  if (!item || typeof item !== "object") return true;
+  const duracao = resolverDuracaoItem(item);
+  const texto = [nomeProc, item.cliente, item.obs].filter(v => typeof v === "string").join(" ").toLowerCase();
+  let ehEventoConhecido = false;
+  for (const termo of EVENTOS_PESSOAIS_SEM_VALOR) {
+    if (texto.includes(termo)) {
+      ehEventoConhecido = true;
+      break;
+    }
+  }
+  if (ehEventoConhecido && valor <= 0) return true;
+  if (valor <= 0 && duracao <= 0) return true;
+  return false;
+}
+
 export function formatarMoedaBR(valor) {
   const num = typeof valor === "number" && isFinite(valor) ? valor : 0;
   return "R$: " + num.toLocaleString("pt-BR", {
@@ -116,6 +162,7 @@ export function gerarRelatorioPorProcedimento(dataInicio, dataFim) {
       const chaveProc = nomeProc.toLowerCase();
       const qtd = resolverQuantidadeItem(item);
       const valor = resolverValorItem(item);
+      if (deveIgnorarItemRelatorio(item, nomeProc, valor)) return;
 
       if (!mapa.has(chaveProc)) {
         mapa.set(chaveProc, {

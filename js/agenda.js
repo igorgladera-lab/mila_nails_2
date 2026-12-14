@@ -91,7 +91,6 @@ export function setFolga(key, tipo){
   marcarMudanca();
 }
 export function feriadoNaData(key){
-  // Blindagem: nunca chamar .split em valor inválido
   if (!key || typeof key !== "string") {
     key = window.__milaCurrentDayKey || (state && state.currentDayKey) || null;
     if (!key || typeof key !== "string") return null;
@@ -122,10 +121,117 @@ export function feriadoNaData(key){
 }
 
 /* =========================================================
+   FILTRO DE EVENTOS PESSOAIS / SEM VALOR E SEM TEMPO
+   ========================================================= */
+const EVENTOS_PESSOAIS_SEM_VALOR = new Set([
+  "medico",
+  "médico",
+  "lazer",
+  "volei",
+  "vôlei",
+  "tomar ferro",
+  "ferro",
+  "bloqueio",
+  "pessoal"
+]);
+
+function obterTipoDeAgendamento(ag){
+  if(!ag || typeof ag !== "object") return null;
+  const idRef = ag.tipoId || ag.servicoId || ag.procedimentoId;
+  if(!idRef || !Array.isArray(state.tipos)) return null;
+  return state.tipos.find(t => t && (t.id === idRef || t.codigo === idRef)) || null;
+}
+
+function extrairNumeroPositivo(val){
+  if(typeof val === "number") return isFinite(val) ? val : 0;
+  if(typeof val === "string" && val.trim() !== ""){
+    const limpo = val.replace(/[^\d,.-]/g, "").replace(",", ".");
+    const num = Number(limpo);
+    return isFinite(num) ? num : 0;
+  }
+  return 0;
+}
+
+function obterDuracaoAgendamento(ag){
+  if(!ag || typeof ag !== "object") return 0;
+  const d1 = extrairNumeroPositivo(ag.duracao);
+  const d2 = (ag.duplo && !ag.domicilio) ? extrairNumeroPositivo(ag.duracao2) : 0;
+  const tipo = obterTipoDeAgendamento(ag);
+  const dTipo = tipo ? extrairNumeroPositivo(tipo.duracao) : 0;
+  if(d1 > 0 || d2 > 0) return d1 + d2;
+  if(ag.domicilio){
+    const dDom = extrairNumeroPositivo(state.configDomicilio && state.configDomicilio.duracao);
+    return dDom > 0 ? dDom : dTipo;
+  }
+  return dTipo;
+}
+
+function obterValorAgendamento(ag){
+  if(!ag || typeof ag !== "object") return 0;
+  const camposDiretos = [ag.valor, ag.preco, ag.valorTotal, ag.valor_total, ag.total];
+  for(const v of camposDiretos){
+    const n = extrairNumeroPositivo(v);
+    if(n > 0) return n;
+  }
+  const tipo = obterTipoDeAgendamento(ag);
+  if(tipo){
+    const vTipo = Math.max(extrairNumeroPositivo(tipo.preco), extrairNumeroPositivo(tipo.valor));
+    if(vTipo > 0){
+      const taxaDom = ag.domicilio ? extrairNumeroPositivo(state.configDomicilio && state.configDomicilio.taxa) : 0;
+      return vTipo + taxaDom;
+    }
+  }
+  if(ag.domicilio){
+    return extrairNumeroPositivo(state.configDomicilio && state.configDomicilio.taxa);
+  }
+  return 0;
+}
+
+function obterRotuloEvento(ag){
+  if(!ag || typeof ag !== "object") return "";
+  const tipo = obterTipoDeAgendamento(ag);
+  const partes = [
+    tipo && tipo.nome,
+    ag.procedimento,
+    ag.servico,
+    ag.tipoNome,
+    ag.nomeTipo,
+    typeof ag.tipo === "string" ? ag.tipo : (ag.tipo && ag.tipo.nome),
+    ag.cliente
+  ];
+  return partes
+    .filter(p => typeof p === "string" && p.trim() !== "")
+    .join(" ")
+    .toLowerCase();
+}
+
+export function ehEventoPessoalOuSemValorSemTempo(ag){
+  if(!ag || typeof ag !== "object") return true;
+  const valor = obterValorAgendamento(ag);
+  const duracao = obterDuracaoAgendamento(ag);
+  const rotulo = obterRotuloEvento(ag);
+
+  let ehEventoConhecido = false;
+  if(rotulo){
+    for(const termo of EVENTOS_PESSOAIS_SEM_VALOR){
+      if(rotulo.includes(termo)){
+        ehEventoConhecido = true;
+        break;
+      }
+    }
+  }
+
+  if(ehEventoConhecido && valor <= 0) return true;
+  if(valor <= 0 && duracao <= 0) return true;
+  return false;
+}
+
+/* =========================================================
    CONTADORES DE ATENDIMENTOS / CLIENTES
    ========================================================= */
 export function contarAtendimentosAgendamento(ag){
   if(!ag || typeof ag !== "object") return 0;
+  if(ehEventoPessoalOuSemValorSemTempo(ag)) return 0;
   return (ag.duplo && !ag.domicilio) ? 2 : 1;
 }
 
@@ -135,6 +241,7 @@ export function contarAtendimentosDoDia(key, termoLower){
 
   ags.forEach(ag => {
     if(!ag) return;
+    if(ehEventoPessoalOuSemValorSemTempo(ag)) return;
     if(termoLower){
       const c1 = (ag.cliente || "").toLowerCase();
       const c2 = (ag.duplo && !ag.domicilio) ? (ag.cliente2 || "").toLowerCase() : "";
@@ -384,8 +491,8 @@ function groupIntoRows(items){
    MODAL DO DIA
    ========================================================= */
 export function openDayModal(key){
-  window.__milaCurrentDayKey = key; // Força o preenchimento global
-  setCurrentDayKey(key);            // Atualiza no state
+  window.__milaCurrentDayKey = key;
+  setCurrentDayKey(key);
   document.getElementById("dayTitle").textContent = formatDateLong(key);
   renderDayTotal(key);
   renderDayBody();
@@ -542,7 +649,6 @@ export function renderDayBody(){
 let abrirLembretesFn = null;
 export function setAbrirLembretesFn(fn){ abrirLembretesFn = fn; }
 
-// Ponte para funções que vivem em app.js / ferias.js (evita import circular)
 let openAgFormFn = null;
 export function setOpenAgFormFn(fn){ openAgFormFn = fn; }
 
