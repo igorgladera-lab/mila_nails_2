@@ -1,196 +1,209 @@
 /**
- * relatorios.js
- * Relatório agrupado por procedimento no período selecionado,
- * sem separação por dias e com linha totalizadora ao final.
- * Depende de: helpers, state.
+ * relatorios.js — Módulo ES de relatórios por período
+ * Depende de: constants, helpers, state.
  */
 
-import { escapeHtml } from "./helpers.js";
+import { MONTHS } from "./constants.js";
+import { escapeHtml, formatDateBR, formatBRL, todayKey } from "./helpers.js";
 import { state } from "./state.js";
 
-function parseDataChave(chave){
-  if(!chave || typeof chave !== "string") return null;
-  const m = chave.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if(!m) return null;
-  const ano = Number(m[1]);
-  const mes = Number(m[2]) - 1;
-  const dia = Number(m[3]);
-  const d = new Date(ano, mes, dia);
-  if(d.getFullYear() !== ano || d.getMonth() !== mes || d.getDate() !== dia) return null;
-  return d;
+function resolverTipo(tipoId) {
+  if (!tipoId || !Array.isArray(state.tipos)) return null;
+  return state.tipos.find(t => t && t.id === tipoId) || null;
 }
 
-function normalizarDataLimite(valor){
-  if(!valor) return null;
-  if(valor instanceof Date){
-    if(isNaN(valor.getTime())) return null;
-    return new Date(valor.getFullYear(), valor.getMonth(), valor.getDate());
-  }
-  if(typeof valor === "string"){
-    const limpa = valor.trim().slice(0, 10);
-    return parseDataChave(limpa);
-  }
-  return null;
+function resolverNomeTipo(tipoId) {
+  const t = resolverTipo(tipoId);
+  return t && t.nome ? String(t.nome) : "Sem tipo";
 }
 
-function resolverNomeProcedimento(item){
-  if(!item || typeof item !== "object") return "Procedimento";
-  const direto = item.procedimento || item.servico || item.tipoNome || item.nomeTipo || item.tipo;
-  if(typeof direto === "string" && direto.trim() !== "") return direto.trim();
-  if(direto && typeof direto === "object"){
-    const nObj = direto.nome || direto.titulo || direto.label;
-    if(typeof nObj === "string" && nObj.trim() !== "") return nObj.trim();
-  }
-  const idRef = item.tipoId || item.servicoId || item.procedimentoId;
-  if(idRef && Array.isArray(state.tipos)){
-    const achado = state.tipos.find(t => t && (t.id === idRef || t.codigo === idRef));
-    if(achado && typeof achado.nome === "string" && achado.nome.trim() !== "") return achado.nome.trim();
-  }
-  return "Procedimento";
-}
+function resolverValorItem(ag, isCliente2) {
+  if (!ag || typeof ag !== "object") return 0;
 
-function resolverValorItem(item){
-  if(!item || typeof item !== "object") return 0;
-  const candidatos = [
-    item.valor,
-    item.preco,
-    item.valorTotal,
-    item.valor_total,
-    item.total
-  ];
-  for(const v of candidatos){
-    if(typeof v === "number" && isFinite(v)) return v;
-    if(typeof v === "string" && v.trim() !== ""){
-      const limpo = v.replace(/[^\d,.-]/g, "").replace(",", ".");
-      const num = Number(limpo);
-      if(isFinite(num)) return num;
-    }
-  }
-  const idRef = item.tipoId || item.servicoId || item.procedimentoId;
-  if(idRef && Array.isArray(state.tipos)){
-    const achado = state.tipos.find(t => t && (t.id === idRef || t.codigo === idRef));
-    if(achado && typeof achado.preco === "number" && isFinite(achado.preco)) return achado.preco;
-    if(achado && typeof achado.valor === "number" && isFinite(achado.valor)) return achado.valor;
-  }
-  return 0;
-}
-
-function resolverQuantidadeItem(item){
-  if(!item || typeof item !== "object") return 1;
-  if(typeof item.quantidade === "number" && isFinite(item.quantidade) && item.quantidade > 0){
-    return item.quantidade;
-  }
-  if(typeof item.qtd === "number" && isFinite(item.qtd) && item.qtd > 0){
-    return item.qtd;
-  }
-  return 1;
-}
-
-export function formatarMoedaBR(valor){
-  const num = typeof valor === "number" && isFinite(valor) ? valor : 0;
-  return "R$: " + num.toLocaleString("pt-BR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-}
-
-/**
- * Agrupa os atendimentos do período selecionado por procedimento
- * (sem separar por dias) e calcula qtd e valor por procedimento + totais gerais.
- */
-export function gerarRelatorioPorProcedimento(dataInicio, dataFim){
-  const inicio = normalizarDataLimite(dataInicio);
-  const fim = normalizarDataLimite(dataFim);
-  const agenda = (state && state.agenda && typeof state.agenda === "object") ? state.agenda : {};
-
-  const mapa = new Map();
-  let totalProcedimentos = 0;
-  let totalValores = 0;
-
-  Object.keys(agenda).forEach(chaveDia => {
-    const dtDia = parseDataChave(chaveDia);
-    if(!dtDia) return;
-    if(inicio && dtDia < inicio) return;
-    if(fim && dtDia > fim) return;
-
-    const listaDia = Array.isArray(agenda[chaveDia]) ? agenda[chaveDia] : [];
-    listaDia.forEach(item => {
-      if(!item || typeof item !== "object") return;
-      const nomeProc = resolverNomeProcedimento(item);
-      const chaveProc = nomeProc.toLowerCase();
-      const qtd = resolverQuantidadeItem(item);
-      const valor = resolverValorItem(item);
-
-      if(!mapa.has(chaveProc)){
-        mapa.set(chaveProc, {
-          procedimento: nomeProc,
-          qtd: 0,
-          valor: 0
-        });
+  // Quando há atendimento a domicílio, pega o valor indicado no agendamento
+  // (com fallback seguro para taxa/preço caso o agendamento não tenha valor explícito)
+  if (ag.domicilio) {
+    if (isCliente2) return 0;
+    const candidatosAgendamento = [
+      ag.valorDomicilio,
+      ag.precoDomicilio,
+      ag.valor,
+      ag.preco
+    ];
+    for (const cand of candidatosAgendamento) {
+      if (cand !== undefined && cand !== null && cand !== "") {
+        const num = Number(cand);
+        if (isFinite(num) && num >= 0) return num;
       }
-      const linha = mapa.get(chaveProc);
-      linha.qtd += qtd;
-      linha.valor += valor;
+    }
+    const t = resolverTipo(ag.tipoId);
+    const base = (t && typeof t.preco === "number" && isFinite(t.preco)) ? t.preco : 0;
+    const taxa = (state.configDomicilio && typeof state.configDomicilio.taxa === "number" && isFinite(state.configDomicilio.taxa))
+      ? state.configDomicilio.taxa
+      : 0;
+    return base + taxa;
+  }
 
-      totalProcedimentos += qtd;
-      totalValores += valor;
-    });
-  });
-
-  const itens = Array.from(mapa.values()).sort((a, b) =>
-    a.procedimento.localeCompare(b.procedimento, "pt-BR", { sensitivity: "base" })
-  );
-
-  return {
-    itens,
-    totalProcedimentos,
-    totalValores
-  };
+  const tipoId = isCliente2 ? ag.tipoId2 : ag.tipoId;
+  const t = resolverTipo(tipoId);
+  const preco = (t && typeof t.preco === "number" && isFinite(t.preco)) ? t.preco : Number(t && t.preco);
+  return isFinite(preco) && preco >= 0 ? preco : 0;
 }
 
-/**
- * Renderiza o relatório agrupado por procedimento dentro do container informado
- * (padrão: #relatorioResultado ou #relatorioConteudo).
- */
-export function renderizarRelatorioProcedimentos(dataInicio, dataFim, containerId){
-  const alvo = document.getElementById(containerId || "relatorioResultado")
-    || document.getElementById("relatorioConteudo");
-  if(!alvo) return;
+function listarDatasNoPeriodo(dataInicio, dataFim) {
+  if (!state.agenda || typeof state.agenda !== "object") return [];
+  return Object.keys(state.agenda)
+    .filter(key => typeof key === "string" && key >= dataInicio && key <= dataFim)
+    .sort();
+}
 
-  const relatorio = gerarRelatorioPorProcedimento(dataInicio, dataFim);
+export function prepararModalRelatorios() {
+  const inpIni = document.getElementById("relDataInicio");
+  const inpFim = document.getElementById("relDataFim");
+  const wrap = document.getElementById("relResultadoWrap");
 
-  if(!relatorio.itens.length){
-    alvo.innerHTML = '<div class="relatorio-vazio">Nenhum procedimento encontrado no período selecionado.</div>';
+  const hoje = todayKey();
+  const y = state.viewYear || Number(hoje.slice(0, 4));
+  const m = (typeof state.viewMonth === "number" && !isNaN(state.viewMonth))
+    ? state.viewMonth
+    : (Number(hoje.slice(5, 7)) - 1);
+
+  const primeiroDia = `${y}-${String(m + 1).padStart(2, "0")}-01`;
+  const ultimoDiaNum = new Date(y, m + 1, 0).getDate();
+  const ultimoDia = `${y}-${String(m + 1).padStart(2, "0")}-${String(ultimoDiaNum).padStart(2, "0")}`;
+
+  if (inpIni && !inpIni.value) inpIni.value = primeiroDia;
+  if (inpFim && !inpFim.value) inpFim.value = ultimoDia;
+
+  if (wrap) {
+    wrap.innerHTML = '<div class="empty-msg">Escolha o período e os campos desejados, depois toque em Gerar relatório.</div>';
+  }
+}
+
+export function gerarRelatorioPorPeriodo() {
+  const inpIni = document.getElementById("relDataInicio");
+  const inpFim = document.getElementById("relDataFim");
+  const chkCliente = document.getElementById("relCampoCliente");
+  const chkProcedimento = document.getElementById("relCampoProcedimento");
+  const chkValor = document.getElementById("relCampoValor");
+  const wrap = document.getElementById("relResultadoWrap");
+
+  if (!wrap) return;
+
+  const dataInicio = inpIni ? inpIni.value : "";
+  const dataFim = inpFim ? inpFim.value : "";
+
+  if (!dataInicio || !dataFim) {
+    wrap.innerHTML = '<div class="empty-msg">Selecione a data inicial e a data final.</div>';
     return;
   }
 
-  const linhasHtml = relatorio.itens.map(item =>
-    "<tr>" +
-      '<td class="rel-proc">' + escapeHtml(item.procedimento) + "</td>" +
-      '<td class="rel-qtd">' + escapeHtml(String(item.qtd)) + "</td>" +
-      '<td class="rel-valor">' + escapeHtml(formatarMoedaBR(item.valor)) + "</td>" +
-    "</tr>"
-  ).join("");
+  if (dataInicio > dataFim) {
+    wrap.innerHTML = '<div class="empty-msg">A data inicial não pode ser maior que a data final.</div>';
+    return;
+  }
 
-  const totalHtml =
-    '<tr class="relatorio-total">' +
-      '<td class="rel-proc"><strong>Total</strong></td>' +
-      '<td class="rel-qtd"><strong>' + escapeHtml(String(relatorio.totalProcedimentos)) + "</strong></td>" +
-      '<td class="rel-valor"><strong>' + escapeHtml(formatarMoedaBR(relatorio.totalValores)) + "</strong></td>" +
-    "</tr>";
+  const incluirCliente = !!(chkCliente && chkCliente.checked);
+  const incluirProcedimento = !!(chkProcedimento && chkProcedimento.checked);
+  const incluirValor = !!(chkValor && chkValor.checked);
 
-  alvo.innerHTML =
-    '<table class="relatorio-tabela">' +
-      "<thead>" +
-        "<tr>" +
-          "<th>procedimento</th>" +
-          "<th>qtd</th>" +
-          "<th>valor</th>" +
-        "</tr>" +
-      "</thead>" +
-      "<tbody>" +
-        linhasHtml +
-        totalHtml +
-      "</tbody>" +
-    "</table>";
+  if (!incluirCliente && !incluirProcedimento && !incluirValor) {
+    wrap.innerHTML = '<div class="empty-msg">Marque pelo menos uma opção: Clientes, Procedimento ou Valor do procedimento.</div>';
+    return;
+  }
+
+  const datas = listarDatasNoPeriodo(dataInicio, dataFim);
+  const linhas = [];
+  let totalAtendimentos = 0;
+  let somaValores = 0;
+
+  datas.forEach(key => {
+    const ags = Array.isArray(state.agenda[key]) ? state.agenda[key].slice() : [];
+    ags.sort((a, b) => (a && a.hora ? a.hora : "99:99").localeCompare(b && b.hora ? b.hora : "99:99"));
+
+    ags.forEach(ag => {
+      if (!ag || typeof ag !== "object") return;
+
+      const isDuplo = !!(ag.duplo && !ag.domicilio);
+      const valor1 = resolverValorItem(ag, false);
+
+      linhas.push({
+        dataKey: key,
+        hora: ag.hora || "--:--",
+        cliente: (ag.cliente || "").trim() || "(sem nome)",
+        procedimento: resolverNomeTipo(ag.tipoId),
+        valor: valor1,
+        domicilio: !!ag.domicilio
+      });
+      totalAtendimentos += 1;
+      somaValores += valor1;
+
+      if (isDuplo) {
+        const valor2 = resolverValorItem(ag, true);
+        linhas.push({
+          dataKey: key,
+          hora: ag.hora || "--:--",
+          cliente: (ag.cliente2 || "").trim() || "(sem nome)",
+          procedimento: resolverNomeTipo(ag.tipoId2),
+          valor: valor2,
+          domicilio: false
+        });
+        totalAtendimentos += 1;
+        somaValores += valor2;
+      }
+    });
+  });
+
+  if (linhas.length === 0) {
+    wrap.innerHTML =
+      '<div class="empty-msg">Nenhum agendamento encontrado de ' +
+      escapeHtml(formatDateBR(dataInicio)) +
+      ' até ' +
+      escapeHtml(formatDateBR(dataFim)) +
+      '.</div>';
+    return;
+  }
+
+  let html = '<div class="rel-resumo-topo">Período: ' +
+    escapeHtml(formatDateBR(dataInicio)) + ' até ' + escapeHtml(formatDateBR(dataFim)) +
+    ' · ' + totalAtendimentos + (totalAtendimentos === 1 ? ' atendimento' : ' atendimentos') +
+    '</div>';
+
+  html += '<div class="rel-lista">';
+  linhas.forEach(item => {
+    html += '<div class="rel-card">';
+    html += '<div class="rel-card-data">' + escapeHtml(formatDateBR(item.dataKey)) +
+      ' · ' + escapeHtml(item.hora) +
+      (item.domicilio ? ' · 🏠 Domicílio' : '') + '</div>';
+
+    if (incluirCliente) {
+      html += '<div class="rel-card-linha"><span class="rel-card-label">Cliente:</span><span>' +
+        escapeHtml(item.cliente) + '</span></div>';
+    }
+    if (incluirProcedimento) {
+      html += '<div class="rel-card-linha"><span class="rel-card-label">Procedimento:</span><span>' +
+        escapeHtml(item.procedimento) + '</span></div>';
+    }
+    if (incluirValor) {
+      html += '<div class="rel-card-linha"><span class="rel-card-label">Valor:</span><span class="rel-card-valor">' +
+        escapeHtml(formatBRL(item.valor)) + '</span></div>';
+    }
+    html += '</div>';
+  });
+  html += '</div>';
+
+  html += '<div class="rel-total-box">';
+  html += '<div class="rel-total-linha"><span>Total de atendimentos:</span><span class="rel-total-destaque">' +
+    totalAtendimentos + '</span></div>';
+  if (incluirValor) {
+    html += '<div class="rel-total-linha"><span>Somatória dos valores:</span><span class="rel-total-destaque">' +
+      escapeHtml(formatBRL(somaValores)) + '</span></div>';
+  }
+  html += '</div>';
+
+  wrap.innerHTML = html;
+}
+
+export function nomeMesRelatorio(idx) {
+  return Array.isArray(MONTHS) && MONTHS[idx] ? MONTHS[idx] : "";
 }
