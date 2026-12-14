@@ -371,6 +371,150 @@ function vincularCliqueBotaoGerar() {
   });
 }
 
+function obterAnoMesReferencia(inputInicio, inputFim) {
+  const hoje = new Date();
+  const dtBase = normalizarDataLimite(inputInicio && inputInicio.value)
+    || normalizarDataLimite(inputFim && inputFim.value)
+    || new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+  return { ano: dtBase.getFullYear(), mes: dtBase.getMonth() };
+}
+
+function aplicarMesNoPeriodo(ano, mes, limparResultado) {
+  const { inicioEl: inputInicio, fimEl: inputFim } = encontrarInputsPeriodo();
+  const primeiroDiaMes = new Date(ano, mes, 1);
+  const ultimoDiaMes = new Date(ano, mes + 1, 0);
+
+  if (inputInicio) {
+    inputInicio.value = formatarDataInputISO(primeiroDiaMes);
+  }
+  if (inputFim) {
+    inputFim.value = formatarDataInputISO(ultimoDiaMes);
+  }
+
+  atualizarLabelMesRelatorio(ano, mes);
+
+  if (limparResultado) {
+    limparRelatorioAnterior();
+  }
+}
+
+function atualizarLabelMesRelatorio(ano, mes) {
+  const lbl = document.getElementById("relatorioMesLabel");
+  if (!lbl) return;
+  const dt = new Date(ano, mes, 1);
+  const nomesMeses = [
+    "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+    "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"
+  ];
+  const mIdx = dt.getMonth();
+  lbl.textContent = (nomesMeses[mIdx] || "") + " " + dt.getFullYear();
+}
+
+function encontrarModalRelatorios() {
+  return document.getElementById("overlayRelatorio")
+    || document.getElementById("modalRelatorio")
+    || document.getElementById("overlayRelatorios")
+    || document.getElementById("modalRelatorios")
+    || document.querySelector('[id*="relator" i].overlay, [id*="relator" i].modal, [class*="relator" i].overlay, [class*="relator" i].modal');
+}
+
+function garantirControlesMesNoModal(inputInicio, inputFim) {
+  const modal = encontrarModalRelatorios();
+  if (!modal) return;
+
+  let barraMes = modal.querySelector("#relatorioNavegacaoMes");
+  if (!barraMes) {
+    barraMes = document.createElement("div");
+    barraMes.id = "relatorioNavegacaoMes";
+    barraMes.className = "relatorio-nav-mes";
+    barraMes.style.display = "inline-flex";
+    barraMes.style.alignItems = "center";
+    barraMes.style.gap = "6px";
+    barraMes.style.marginLeft = "auto";
+
+    const btnPrev = document.createElement("button");
+    btnPrev.type = "button";
+    btnPrev.id = "btnRelatorioMesAnterior";
+    btnPrev.className = "relatorio-btn-mes";
+    btnPrev.setAttribute("aria-label", "Mês anterior");
+    btnPrev.title = "Mês anterior";
+    btnPrev.textContent = "‹";
+    btnPrev.style.padding = "2px 8px";
+    btnPrev.style.borderRadius = "6px";
+    btnPrev.style.cursor = "pointer";
+
+    const lblMes = document.createElement("span");
+    lblMes.id = "relatorioMesLabel";
+    lblMes.className = "relatorio-mes-label";
+    lblMes.style.fontSize = "12px";
+    lblMes.style.fontWeight = "600";
+    lblMes.style.textTransform = "capitalize";
+    lblMes.style.minWidth = "88px";
+    lblMes.style.textAlign = "center";
+
+    const btnNext = document.createElement("button");
+    btnNext.type = "button";
+    btnNext.id = "btnRelatorioProximoMes";
+    btnNext.className = "relatorio-btn-mes";
+    btnNext.setAttribute("aria-label", "Próximo mês");
+    btnNext.title = "Próximo mês";
+    btnNext.textContent = "›";
+    btnNext.style.padding = "2px 8px";
+    btnNext.style.borderRadius = "6px";
+    btnNext.style.cursor = "pointer";
+
+    const mudarMes = (delta) => {
+      const { inicioEl: ini, fimEl: fim } = encontrarInputsPeriodo();
+      const ref = obterAnoMesReferencia(ini, fim);
+      const alvo = new Date(ref.ano, ref.mes + delta, 1);
+      aplicarMesNoPeriodo(alvo.getFullYear(), alvo.getMonth(), true);
+    };
+
+    btnPrev.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      mudarMes(-1);
+    });
+
+    btnNext.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      mudarMes(1);
+    });
+
+    barraMes.appendChild(btnPrev);
+    barraMes.appendChild(lblMes);
+    barraMes.appendChild(btnNext);
+
+    const anchorInput = inputInicio || inputFim;
+    const blocoPeriodo = anchorInput
+      ? (anchorInput.closest('[class*="periodo" i], [id*="periodo" i], .card, .box, .secao, .section, form, fieldset')
+         || anchorInput.parentElement?.parentElement?.parentElement
+         || anchorInput.parentElement)
+      : null;
+
+    if (blocoPeriodo) {
+      const cabecalhoPeriodo = Array.from(blocoPeriodo.querySelectorAll("div, header, label, span, h3, h4")).find(el => {
+        const t = (el.textContent || "").trim().toLowerCase();
+        return (t.includes("período") || t.includes("periodo")) && t.length <= 32 && el.children.length <= 2;
+      });
+      if (cabecalhoPeriodo && cabecalhoPeriodo.parentElement) {
+        cabecalhoPeriodo.parentElement.style.display = cabecalhoPeriodo.parentElement.style.display || "flex";
+        cabecalhoPeriodo.parentElement.style.alignItems = "center";
+        cabecalhoPeriodo.parentElement.style.justifyContent = "space-between";
+        cabecalhoPeriodo.parentElement.appendChild(barraMes);
+      } else {
+        blocoPeriodo.insertBefore(barraMes, blocoPeriodo.firstChild);
+      }
+    } else {
+      modal.insertBefore(barraMes, modal.firstChild);
+    }
+  }
+
+  const refAtual = obterAnoMesReferencia(inputInicio, inputFim);
+  atualizarLabelMesRelatorio(refAtual.ano, refAtual.mes);
+}
+
 export function prepararModalRelatorios() {
   limparRelatorioAnterior();
 
@@ -380,13 +524,14 @@ export function prepararModalRelatorios() {
   const primeiroDiaMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
   const ultimoDiaMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
 
-  if (inputInicio && !inputInicio.value) {
+  if (inputInicio) {
     inputInicio.value = formatarDataInputISO(primeiroDiaMes);
   }
-  if (inputFim && !inputFim.value) {
+  if (inputFim) {
     inputFim.value = formatarDataInputISO(ultimoDiaMes);
   }
 
+  garantirControlesMesNoModal(inputInicio, inputFim);
   vincularCliqueBotaoGerar();
 }
 
