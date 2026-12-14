@@ -486,28 +486,39 @@ function garantirControlesMesNoModal(inputInicio, inputFim) {
     barraMes.appendChild(lblMes);
     barraMes.appendChild(btnNext);
 
+    barraMes.style.display = "flex";
+    barraMes.style.alignItems = "center";
+    barraMes.style.justifyContent = "space-between";
+    barraMes.style.width = "100%";
+    barraMes.style.maxWidth = "100%";
+    barraMes.style.boxSizing = "border-box";
+    barraMes.style.marginLeft = "0";
+    barraMes.style.marginTop = "10px";
+
     const anchorInput = inputInicio || inputFim;
-    const blocoPeriodo = anchorInput
-      ? (anchorInput.closest('[class*="periodo" i], [id*="periodo" i], .card, .box, .secao, .section, form, fieldset')
-         || anchorInput.parentElement?.parentElement?.parentElement
+    const grupoDatas = anchorInput
+      ? (anchorInput.closest(".row, .grid, .campos, .datas, .periodo-datas, .form-row, .inputs")
+         || anchorInput.parentElement?.parentElement
          || anchorInput.parentElement)
       : null;
 
-    if (blocoPeriodo) {
-      const cabecalhoPeriodo = Array.from(blocoPeriodo.querySelectorAll("div, header, label, span, h3, h4")).find(el => {
-        const t = (el.textContent || "").trim().toLowerCase();
-        return (t.includes("período") || t.includes("periodo")) && t.length <= 32 && el.children.length <= 2;
-      });
-      if (cabecalhoPeriodo && cabecalhoPeriodo.parentElement) {
-        cabecalhoPeriodo.parentElement.style.display = cabecalhoPeriodo.parentElement.style.display || "flex";
-        cabecalhoPeriodo.parentElement.style.alignItems = "center";
-        cabecalhoPeriodo.parentElement.style.justifyContent = "space-between";
-        cabecalhoPeriodo.parentElement.appendChild(barraMes);
+    if (grupoDatas && grupoDatas.parentElement) {
+      // Coloca logo abaixo dos campos Data Inicial e Data Final, dentro do contêiner sem estourar a largura
+      if (grupoDatas.nextSibling) {
+        grupoDatas.parentElement.insertBefore(barraMes, grupoDatas.nextSibling);
       } else {
-        blocoPeriodo.insertBefore(barraMes, blocoPeriodo.firstChild);
+        grupoDatas.parentElement.appendChild(barraMes);
       }
     } else {
-      modal.insertBefore(barraMes, modal.firstChild);
+      const blocoPeriodo = anchorInput
+        ? (anchorInput.closest('[class*="periodo" i], [id*="periodo" i], .card, .box, .secao, .section, form, fieldset')
+           || anchorInput.parentElement)
+        : null;
+      if (blocoPeriodo) {
+        blocoPeriodo.appendChild(barraMes);
+      } else {
+        modal.insertBefore(barraMes, modal.firstChild);
+      }
     }
   }
 
