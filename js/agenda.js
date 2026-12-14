@@ -122,6 +122,82 @@ export function feriadoNaData(key){
 }
 
 /* =========================================================
+   CONTADORES DE ATENDIMENTOS / CLIENTES
+   ========================================================= */
+export function contarAtendimentosAgendamento(ag){
+  if(!ag || typeof ag !== "object") return 0;
+  return (ag.duplo && !ag.domicilio) ? 2 : 1;
+}
+
+export function contarAtendimentosDoDia(key, termoLower){
+  const ags = (key && state.agenda && Array.isArray(state.agenda[key])) ? state.agenda[key] : [];
+  let total = 0;
+
+  ags.forEach(ag => {
+    if(!ag) return;
+    if(termoLower){
+      const c1 = (ag.cliente || "").toLowerCase();
+      const c2 = (ag.duplo && !ag.domicilio) ? (ag.cliente2 || "").toLowerCase() : "";
+      const match1 = c1.indexOf(termoLower) !== -1;
+      const match2 = c2.indexOf(termoLower) !== -1;
+      if(!match1 && !match2) return;
+      if(ag.duplo && !ag.domicilio){
+        total += (match1 && match2) ? 2 : 1;
+      } else {
+        total += 1;
+      }
+    } else {
+      total += contarAtendimentosAgendamento(ag);
+    }
+  });
+
+  return total;
+}
+
+export function contarAtendimentosDoMesFiltrado(year, month, termo){
+  const y = Number(year);
+  const m = Number(month);
+  if(!y || isNaN(m)) return 0;
+  const diasNoMes = new Date(y, m + 1, 0).getDate();
+  const termoLower = (termo || "").trim().toLowerCase();
+  let total = 0;
+
+  for(let d = 1; d <= diasNoMes; d++){
+    const key = dateKey(y, m, d);
+    total += contarAtendimentosDoDia(key, termoLower);
+  }
+  return total;
+}
+
+export function renderMonthTotal(){
+  const elNum = document.getElementById("monthTotalText");
+  const elBadge = document.getElementById("monthTotalBadge");
+  if(!elNum) return;
+
+  const termo = (state.buscaTermo || "").trim();
+  const total = contarAtendimentosDoMesFiltrado(state.viewYear, state.viewMonth, termo);
+  elNum.textContent = String(total);
+
+  if(elBadge){
+    elBadge.title = termo
+      ? ('Total filtrado neste mês para "' + termo + '" (duas clientes juntas = 2)')
+      : "Total de atendimentos neste mês (duas clientes juntas = 2)";
+  }
+}
+
+export function renderDayTotal(key){
+  const badge = document.getElementById("dayTotalBadge");
+  if(!badge) return;
+  const k = key || window.__milaCurrentDayKey || state.currentDayKey;
+  if(!k){
+    badge.textContent = "0 atendimentos";
+    return;
+  }
+  const total = contarAtendimentosDoDia(k, "");
+  badge.textContent = total + (total === 1 ? " atendimento" : " atendimentos");
+}
+
+/* =========================================================
    RENDER DO CALENDÁRIO
    ========================================================= */
 export function renderMonthLabel(){
@@ -241,6 +317,7 @@ export function renderGrid(){
     grid.appendChild(cell);
   }
   renderFiltroBanner();
+  renderMonthTotal();
 }
 
 function renderDaySlots(cell, ags, cellKey){
@@ -310,6 +387,7 @@ export function openDayModal(key){
   window.__milaCurrentDayKey = key; // Força o preenchimento global
   setCurrentDayKey(key);            // Atualiza no state
   document.getElementById("dayTitle").textContent = formatDateLong(key);
+  renderDayTotal(key);
   renderDayBody();
   atualizarChipFolga();
   document.getElementById("overlayDay").classList.add("show");
@@ -330,6 +408,8 @@ export function renderDayBody(){
 
   const k = window.__milaCurrentDayKey;
   if(!k) return;
+
+  renderDayTotal(k);
 
   const fer = feriadoNaData(k);
   if(fer){
