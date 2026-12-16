@@ -2499,3 +2499,27 @@ html[data-theme="dark"] .ac-dropdown{
 .wa-resultado-item:last-child{ border-bottom:none; }
 
 ::-webkit-scrollbar{width:0;height:0;}
+/* ═══════════════════════════════════════════════════════════
+   ═══ NAVEGAÇÃO LATERAL ENTRE DIAS NO MODAL DO DIA ═════════
+   ═══════════════════════════════════════════════════════════ */
+#overlayDay .sheet{
+  touch-action:pan-y;
+}
+
+#dayBody.dia-slide-left{
+  animation:diaSlideLeft .2s ease;
+}
+
+#dayBody.dia-slide-right{
+  animation:diaSlideRight .2s ease;
+}
+
+@keyframes diaSlideLeft{
+  from{ opacity:.35; transform:translateX(22px); }
+  to{ opacity:1; transform:translateX(0); }
+}
+
+@keyframes diaSlideRight{
+  from{ opacity:.35; transform:translateX(-22px); }
+  to{ opacity:1; transform:translateX(0); }
+}
