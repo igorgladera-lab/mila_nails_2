@@ -25,7 +25,7 @@ import {
 
 import {
   setFolga,
-  renderMonthLabel, renderGrid, openDayModal, renderDayTotal,
+  renderMonthLabel, renderGrid, openDayModal, navegarDiaModal, renderDayTotal,
   feriadoNaData,
   setAbrirLembretesFn, setOpenAgFormFn, setOpenFeriasFormFn
 } from "./agenda.js";
@@ -776,6 +776,62 @@ document.getElementById("yearNext").addEventListener("click", () => { state.pick
   }, {passive:true});
 
   el.addEventListener("touchcancel", () => { tracking = false; }, {passive:true});
+})();
+
+(function configurarSwipeDia(){
+  const overlayDay = document.getElementById("overlayDay");
+  const sheetDay = overlayDay ? overlayDay.querySelector(".sheet") : null;
+  const target = sheetDay || overlayDay;
+  if(!target) return;
+
+  let startX = 0, startY = 0, startT = 0, tracking = false;
+
+  function haOverlaySobreposto(){
+    const abertos = document.querySelectorAll(".overlay.show");
+    for(const ov of abertos){
+      if(ov.id !== "overlayDay") return true;
+    }
+    return false;
+  }
+
+  target.addEventListener("touchstart", e => {
+    if(!overlayDay.classList.contains("show") || haOverlaySobreposto()){
+      tracking = false;
+      return;
+    }
+    if(e.touches.length !== 1){
+      tracking = false;
+      return;
+    }
+    tracking = true;
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+    startT = Date.now();
+  }, {passive:true});
+
+  target.addEventListener("touchend", e => {
+    if(!tracking) return;
+    tracking = false;
+    if(!overlayDay.classList.contains("show") || haOverlaySobreposto()) return;
+    if(!e.changedTouches || !e.changedTouches.length) return;
+
+    const dx = e.changedTouches[0].clientX - startX;
+    const dy = e.changedTouches[0].clientY - startY;
+    const dt = Date.now() - startT;
+    const absX = Math.abs(dx);
+    const absY = Math.abs(dy);
+
+    if(absX < 60) return;
+    if(absX < absY * 1.5) return;
+    if(dt > 600) return;
+
+    if(dx < 0) navegarDiaModal(1);
+    else navegarDiaModal(-1);
+  }, {passive:true});
+
+  target.addEventListener("touchcancel", () => {
+    tracking = false;
+  }, {passive:true});
 })();
 
 window.addEventListener("resize", fecharAc);

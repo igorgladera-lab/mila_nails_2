@@ -25,6 +25,17 @@ export function dateKey(y,m,d){
   return y + "-" + pad(m+1) + "-" + pad(d);
 }
 
+export function deslocarDiaKey(key, delta){
+  if(!key || typeof key !== "string" || !key.includes("-")) return null;
+  const parts = key.split("-").map(Number);
+  if(parts.length < 3) return null;
+  const [y, m, d] = parts;
+  if(!y || !m || !d) return null;
+  const dt = new Date(y, m - 1, d + (Number(delta) || 0));
+  if(isNaN(dt.getTime())) return null;
+  return dateKey(dt.getFullYear(), dt.getMonth(), dt.getDate());
+}
+
 export function todayKey(){
   const t = new Date();
   return dateKey(t.getFullYear(), t.getMonth(), t.getDate());

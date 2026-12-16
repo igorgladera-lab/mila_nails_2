@@ -9,7 +9,7 @@ import {
 } from "./constants.js";
 
 import {
-  escapeHtml, dateKey, todayKey, formatDateLong, formatDateBR,
+  escapeHtml, dateKey, deslocarDiaKey, todayKey, formatDateLong, formatDateBR,
   periodOf, horaMinutos, minutosHora, arredondarParaCima,
   formatBRL, diaSemanaCurto
 } from "./helpers.js";
@@ -490,15 +490,53 @@ function groupIntoRows(items){
 /* =========================================================
    MODAL DO DIA
    ========================================================= */
-export function openDayModal(key){
+function sincronizarMesComDia(key, options = {}){
+  const { renderCalendar = true } = options;
+  if(!key || typeof key !== "string" || !key.includes("-")) return false;
+  const parts = key.split("-").map(Number);
+  if(parts.length < 3) return false;
+  const [y, m] = parts;
+  if(!y || !m) return false;
+  const targetMonth = m - 1;
+  if(state.viewYear === y && state.viewMonth === targetMonth) return false;
+  state.viewYear = y;
+  state.viewMonth = targetMonth;
+  if(renderCalendar){
+    renderMonthLabel();
+    renderGrid();
+  }
+  return true;
+}
+
+function animarTrocaDiaBody(delta){
+  const body = document.getElementById("dayBody");
+  if(!body) return;
+  body.classList.remove("dia-slide-left", "dia-slide-right");
+  void body.offsetWidth;
+  body.classList.add(delta < 0 ? "dia-slide-left" : "dia-slide-right");
+}
+
+export function openDayModal(key, options = {}){
+  if(!key || typeof key !== "string") return;
+  const { syncMonth = false, animateDelta = 0 } = options;
   window.__milaCurrentDayKey = key;
   setCurrentDayKey(key);
+  if(syncMonth) sincronizarMesComDia(key, { renderCalendar: true });
   document.getElementById("dayTitle").textContent = formatDateLong(key);
   renderDayTotal(key);
   renderDayBody();
+  if(animateDelta !== 0) animarTrocaDiaBody(animateDelta);
   atualizarChipFolga();
   document.getElementById("overlayDay").classList.add("show");
   document.body.classList.add("overlay-open");
+}
+
+export function navegarDiaModal(delta){
+  const atual = window.__milaCurrentDayKey || state.currentDayKey;
+  if(!atual) return;
+  const proximaKey = deslocarDiaKey(atual, delta);
+  if(!proximaKey) return;
+  openDayModal(proximaKey, { syncMonth: true, animateDelta: delta });
 }
 
 export function atualizarChipFolga(){
